@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,5 +62,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # GitHub a veces tarda en registrar el archivo recién subido y deploy-pages falla con
+      # 'No artifacts named "github-pages"'. Se espera y se reintenta; el último intento sí marca error.
+      - name: Esperar a que GitHub registre el archivo
+        run: sleep 15
       - id: deploy
+        name: Publicar (intento 1)
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy2
+        name: Publicar (intento 2)
+        if: steps.deploy.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy2.outcome == 'failure'
+        run: sleep 120
+      - id: deploy3
+        name: Publicar (intento 3)
+        if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
